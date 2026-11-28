@@ -43,6 +43,7 @@ create table if not exists public.transactions (
 );
 
 create index if not exists transactions_date_idx on public.transactions (date desc);
+create index if not exists transactions_quote_id_idx on public.transactions (quote_id);
 create index if not exists quotes_date_idx on public.quotes (date desc);
 
 -- Seguridad: RLS activado y SIN políticas. Solo el servidor de la app,
@@ -51,7 +52,13 @@ alter table public.settings enable row level security;
 alter table public.quotes enable row level security;
 alter table public.transactions enable row level security;
 
--- Bucket privado para tickets y facturas.
-insert into storage.buckets (id, name, public)
-values ('recibos', 'recibos', false)
+-- Bucket privado para tickets y facturas (máx. 5 MB, solo imágenes y PDF).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'recibos',
+  'recibos',
+  false,
+  5242880,
+  array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf']
+)
 on conflict (id) do nothing;

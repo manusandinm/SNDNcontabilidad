@@ -54,8 +54,8 @@ npm run build
 
 ### 1. Supabase
 
-1. Crea un proyecto en [supabase.com](https://supabase.com). Elige la región **EU (Paris)**,
-   la más cercana a Vercel `cdg1`.
+1. Crea un proyecto en [supabase.com](https://supabase.com) en una región europea (el de SNDN está en **eu-west-1, Irlanda**;
+   Vercel está configurado en `dub1`, Dublín, para estar al lado).
 2. **SQL Editor → New query**: pega el contenido de `supabase/migrations/0001_init.sql` y pulsa **Run**.
    Crea las tablas, activa la seguridad (RLS) y el bucket privado `recibos`.
 3. **Project Settings → API**: copia la *Project URL* y la clave **secret** (`sb_secret_…`, o la
