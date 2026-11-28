@@ -4,11 +4,12 @@ import { useState, useTransition } from "react";
 import { Check } from "lucide-react";
 import { saveSettings } from "@/app/actions/settings";
 import { NumberInput } from "@/components/NumberInput";
-import { Button, Card, Field, SectionLabel } from "@/components/ui";
+import { Button, Card, cx, Field, SectionLabel } from "@/components/ui";
 import { amortizationPerHour, DEFAULT_SETTINGS, electricityPerHour, type CostSettings } from "@/lib/costing";
 import { eur } from "@/lib/format";
 
-type Key = keyof CostSettings;
+/** Campos numéricos (los días de la semana se editan aparte). */
+type Key = Exclude<keyof CostSettings, "printWeekdays">;
 type FieldDef = { key: Key; label: string; suffix: string; hint?: string; percent?: boolean };
 
 const GROUPS: { title: string; fields: FieldDef[] }[] = [
@@ -42,6 +43,23 @@ const GROUPS: { title: string; fields: FieldDef[] }[] = [
       { key: "wearRate", label: "Desgaste de componentes", suffix: "%", percent: true },
     ],
   },
+  {
+    title: "Producción",
+    fields: [
+      { key: "printDayStart", label: "Empieza a imprimir", suffix: "h", hint: "Hora del día, p. ej. 8" },
+      { key: "printDayEnd", label: "Deja de imprimir", suffix: "h", hint: "Hora del día, p. ej. 23" },
+    ],
+  },
+];
+
+const WEEKDAYS = [
+  { id: 1, label: "L" },
+  { id: 2, label: "M" },
+  { id: 3, label: "X" },
+  { id: 4, label: "J" },
+  { id: 5, label: "V" },
+  { id: 6, label: "S" },
+  { id: 0, label: "D" },
 ];
 
 export function SettingsForm({ initial }: { initial: CostSettings }) {
@@ -67,6 +85,38 @@ export function SettingsForm({ initial }: { initial: CostSettings }) {
                   />
                 </Field>
               ))}
+              {g.title === "Producción" && (
+                <div className="sm:col-span-2">
+                  <span className="mb-1.5 block text-sm font-semibold">Días con impresión</span>
+                  <div className="flex flex-wrap gap-2">
+                    {WEEKDAYS.map((d) => {
+                      const on = values.printWeekdays.includes(d.id);
+                      return (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() =>
+                            setValues((s) => ({
+                              ...s,
+                              printWeekdays: on ? s.printWeekdays.filter((x) => x !== d.id) : [...s.printWeekdays, d.id].sort(),
+                            }))
+                          }
+                          className={cx(
+                            "size-10 rounded-full border text-sm font-bold transition-colors",
+                            on ? "border-ink bg-ink text-white" : "border-line bg-surface text-muted hover:border-ink/30",
+                          )}
+                        >
+                          {d.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="mt-1 block text-xs text-muted">
+                    Capacidad: {Math.max(0, values.printDayEnd - values.printDayStart)} h al día ·{" "}
+                    {Math.max(0, values.printDayEnd - values.printDayStart) * values.printWeekdays.length} h a la semana
+                  </span>
+                </div>
+              )}
             </div>
           </Card>
         ))}

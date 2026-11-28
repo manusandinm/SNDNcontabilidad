@@ -1,17 +1,31 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, FileText, Plus, ReceiptEuro, ScanLine, Wallet } from "lucide-react";
+import { ArrowRight, FileText, Plus, Printer, ReceiptEuro, ScanLine, Wallet } from "lucide-react";
 import { MonthlyChart } from "@/components/charts";
 import { SERIES } from "@/lib/chart-colors";
 import { StatusPill } from "@/components/StatusPill";
 import { ButtonLink, Card, LoadingBlock, PageHeader, SectionLabel, Stat } from "@/components/ui";
 import { computeTotals } from "@/lib/costing";
-import { listQuotes, listTransactions } from "@/lib/data";
-import { dateEs, eur, todayIso } from "@/lib/format";
+import { getSettings, listEvents, listJobs, listQuotes, listTransactions } from "@/lib/data";
+import { dateEs, dateLong, eur, nowHourMadrid, pct, todayIso } from "@/lib/format";
+import { buildPlan, loadRatio } from "@/lib/planner";
+import { plannerInput } from "@/lib/production";
 import { buildCashFlow, buildPnl } from "@/lib/reports";
 
 async function Dashboard() {
-  const [txs, quotes] = await Promise.all([listTransactions(), listQuotes()]);
+  const [txs, quotes, jobs, events, settings] = await Promise.all([
+    listTransactions(),
+    listQuotes(),
+    listJobs(),
+    listEvents(),
+    getSettings(),
+  ]);
+  const prodInput = plannerInput(jobs, events, settings, todayIso(), nowHourMadrid());
+  const prodPlan = buildPlan(prodInput);
+  const nextDeliveries = prodInput.jobs
+    .filter((j) => j.dueDate)
+    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))
+    .slice(0, 3);
   const year = todayIso().slice(0, 4);
   const pnl = buildPnl(txs, year);
   const cf = buildCashFlow(txs, year);
@@ -73,6 +87,34 @@ async function Dashboard() {
                 <p className="text-sm text-muted">Costes y precio al momento</p>
               </div>
               <ArrowRight />
+            </Card>
+          </Link>
+          <Link href="/produccion" className="group block min-w-0">
+            <Card className="transition-transform group-hover:-translate-y-0.5">
+              <div className="flex items-center gap-3">
+                <Printer size={22} className="shrink-0 text-brand-strong" />
+                <p className="font-extrabold">Producción</p>
+              </div>
+              <p className="mt-1 text-sm text-muted">
+                Impresora al {pct(loadRatio(prodPlan, 7))} los próximos 7 días
+              </p>
+              {nextDeliveries.length === 0 ? (
+                <p className="mt-2 text-sm text-muted">Sin entregas pendientes.</p>
+              ) : (
+                <ul className="mt-2 grid gap-1 text-sm">
+                  {nextDeliveries.map((j) => {
+                    const late = prodPlan.jobs[j.id]?.lateDays ?? 0;
+                    return (
+                      <li key={j.id} className="flex justify-between gap-3">
+                        <span className="min-w-0 truncate">{j.title}</span>
+                        <span className={`num shrink-0 ${late > 0 ? "font-bold text-neg" : "text-muted"}`}>
+                          {dateLong(j.dueDate!)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </Card>
           </Link>
         </div>

@@ -30,6 +30,21 @@ export async function getTransaction(id: string) {
   return db().getTransaction(id);
 }
 
+export async function listJobs() {
+  await connection();
+  return db().listJobs();
+}
+
+export async function getJob(id: string) {
+  await connection();
+  return db().getJob(id);
+}
+
+export async function listEvents() {
+  await connection();
+  return db().listEvents();
+}
+
 export async function storageKind() {
   await connection();
   return db().kind;

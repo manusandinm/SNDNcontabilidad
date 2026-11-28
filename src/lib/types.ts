@@ -100,6 +100,61 @@ export function categoryById(id: string): Category {
 
 export const IVA_RATES = [21, 10, 4, 0];
 
+// ---------- Producción ----------
+
+export const JOB_STATUSES = [
+  { id: "pendiente", label: "En cola" },
+  { id: "imprimiendo", label: "Imprimiendo" },
+  { id: "impreso", label: "Impreso" },
+  { id: "entregado", label: "Entregado" },
+  { id: "cancelado", label: "Cancelado" },
+] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number]["id"];
+
+/** Estados que siguen ocupando la impresora. */
+export const QUEUED_STATUSES: JobStatus[] = ["pendiente", "imprimiendo"];
+
+export type ProductionJob = {
+  id: string;
+  quoteId: string | null;
+  title: string;
+  clientName: string;
+  /** Horas de impresión necesarias. */
+  totalHours: number;
+  /** Fecha de entrega comprometida (YYYY-MM-DD). */
+  dueDate: string | null;
+  status: JobStatus;
+  /** Orden en la cola: menor = antes. */
+  position: number;
+  /** Fecha real de entrega. */
+  deliveredAt: string | null;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ProductionJobInput = Omit<ProductionJob, "id" | "createdAt" | "updatedAt">;
+
+export const EVENT_KINDS = [
+  { id: "impresion", label: "Impresión realizada" },
+  { id: "fallo", label: "Fallo de impresión" },
+  { id: "bloqueo", label: "Impresora no disponible" },
+  { id: "nota", label: "Nota" },
+] as const;
+export type EventKind = (typeof EVENT_KINDS)[number]["id"];
+
+export type ProductionEvent = {
+  id: string;
+  jobId: string | null;
+  date: string;
+  kind: EventKind;
+  hours: number;
+  note: string;
+  createdAt: string;
+};
+
+export type ProductionEventInput = Omit<ProductionEvent, "id" | "createdAt">;
+
 /** Base imponible (sin IVA). */
 export function baseAmount(t: Pick<Transaction, "amount" | "ivaRate">): number {
   return t.amount / (1 + (t.ivaRate || 0) / 100);

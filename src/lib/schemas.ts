@@ -20,6 +20,34 @@ export const settingsSchema = z.object({
   packagingPerUnit: money,
   margin: z.coerce.number().min(0).max(20),
   ivaRate: z.coerce.number().min(0).max(1),
+  printDayStart: z.coerce.number().min(0).max(24).default(8),
+  printDayEnd: z.coerce.number().min(0).max(24).default(23),
+  printWeekdays: z.array(z.number().int().min(0).max(6)).max(7).default([0, 1, 2, 3, 4, 5, 6]),
+});
+
+export const jobSchema = z
+  .object({
+    quoteId: z.string().max(60).nullable(),
+    title: z.string().trim().min(1, "Falta el nombre del trabajo").max(200),
+    clientName: z.string().trim().max(200),
+    totalHours: z.coerce.number().finite().positive("Las horas de impresión deben ser mayores que 0").max(10_000),
+    dueDate: z.union([isoDate, z.null()]),
+    status: z.enum(["pendiente", "imprimiendo", "impreso", "entregado", "cancelado"]),
+    position: z.coerce.number().finite(),
+    deliveredAt: z.union([isoDate, z.null()]),
+    notes: z.string().max(5000),
+  })
+  .refine((j) => j.status !== "entregado" || j.deliveredAt, {
+    message: "Indica la fecha real de entrega",
+    path: ["deliveredAt"],
+  });
+
+export const eventSchema = z.object({
+  jobId: z.string().max(60).nullable(),
+  date: isoDate,
+  kind: z.enum(["impresion", "fallo", "bloqueo", "nota"]),
+  hours: z.coerce.number().finite().min(0).max(24),
+  note: z.string().max(2000),
 });
 
 export const quoteItemSchema = z.object({

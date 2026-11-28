@@ -1,13 +1,24 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { DEFAULT_SETTINGS, type CostSettings } from "../costing";
-import type { Quote, QuoteInput, Transaction, TransactionInput } from "../types";
+import type {
+  ProductionEvent,
+  ProductionEventInput,
+  ProductionJob,
+  ProductionJobInput,
+  Quote,
+  QuoteInput,
+  Transaction,
+  TransactionInput,
+} from "../types";
 import { nextQuoteNumber, receiptFileName, type Repo } from "./repo";
 
 type Data = {
   settings: CostSettings;
   quotes: Quote[];
   transactions: Transaction[];
+  jobs: ProductionJob[];
+  events: ProductionEvent[];
 };
 
 const DIR = path.join(process.cwd(), ".data");
@@ -25,10 +36,12 @@ async function read(): Promise<Data> {
       settings: { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) },
       quotes: data.quotes ?? [],
       transactions: data.transactions ?? [],
+      jobs: data.jobs ?? [],
+      events: data.events ?? [],
     };
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") {
-      return { settings: DEFAULT_SETTINGS, quotes: [], transactions: [] };
+      return { settings: DEFAULT_SETTINGS, quotes: [], transactions: [], jobs: [], events: [] };
     }
     throw e;
   }
@@ -117,6 +130,7 @@ export const localRepo: Repo = {
     await mutate((d) => {
       d.quotes = d.quotes.filter((q) => q.id !== id);
       for (const t of d.transactions) if (t.quoteId === id) t.quoteId = null;
+      for (const j of d.jobs) if (j.quoteId === id) j.quoteId = null;
     });
   },
 
@@ -145,6 +159,52 @@ export const localRepo: Repo = {
   async deleteTransaction(id) {
     await mutate((d) => {
       d.transactions = d.transactions.filter((t) => t.id !== id);
+    });
+  },
+
+  async listJobs() {
+    const { jobs } = await read();
+    return [...jobs].sort((a, b) => a.position - b.position || a.createdAt.localeCompare(b.createdAt));
+  },
+  async getJob(id) {
+    return (await read()).jobs.find((j) => j.id === id) ?? null;
+  },
+  async createJob(input: ProductionJobInput) {
+    return mutate((d) => {
+      const j: ProductionJob = { ...input, id: crypto.randomUUID(), createdAt: now(), updatedAt: now() };
+      d.jobs.push(j);
+      return j;
+    });
+  },
+  async updateJob(id, input) {
+    return mutate((d) => {
+      const i = d.jobs.findIndex((j) => j.id === id);
+      if (i < 0) throw new Error("Trabajo no encontrado");
+      d.jobs[i] = { ...d.jobs[i], ...input, updatedAt: now() };
+      return d.jobs[i];
+    });
+  },
+  async deleteJob(id) {
+    await mutate((d) => {
+      d.jobs = d.jobs.filter((j) => j.id !== id);
+      d.events = d.events.filter((e) => e.jobId !== id);
+    });
+  },
+
+  async listEvents() {
+    const { events } = await read();
+    return [...events].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  },
+  async createEvent(input: ProductionEventInput) {
+    return mutate((d) => {
+      const e: ProductionEvent = { ...input, id: crypto.randomUUID(), createdAt: now() };
+      d.events.push(e);
+      return e;
+    });
+  },
+  async deleteEvent(id) {
+    await mutate((d) => {
+      d.events = d.events.filter((e) => e.id !== id);
     });
   },
 

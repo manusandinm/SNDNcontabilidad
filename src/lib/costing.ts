@@ -37,6 +37,12 @@ export type CostSettings = {
   margin: number;
   /** IVA aplicado en presupuestos, 0.21 = 21 %. */
   ivaRate: number;
+  /** Producción: hora de inicio de la franja de impresión (8 = 08:00). */
+  printDayStart: number;
+  /** Producción: hora de fin de la franja (23 = 23:00). */
+  printDayEnd: number;
+  /** Producción: días con impresión, 0 = domingo … 6 = sábado. */
+  printWeekdays: number[];
 };
 
 export const DEFAULT_SETTINGS: CostSettings = {
@@ -55,7 +61,20 @@ export const DEFAULT_SETTINGS: CostSettings = {
   packagingPerUnit: 0.1,
   margin: 1,
   ivaRate: 0.21,
+  printDayStart: 8,
+  printDayEnd: 23,
+  printWeekdays: [0, 1, 2, 3, 4, 5, 6],
 };
+
+/** Horas de impresión de una línea: horas por unidad × unidades. */
+export function itemPrintHours(item: Pick<QuoteItemInput, "printHoursPerUnit" | "quantity">): number {
+  return Math.max(0, item.printHoursPerUnit || 0) * Math.max(0, item.quantity || 0);
+}
+
+/** Horas de impresión totales de un presupuesto (sin margen de fallos). */
+export function quotePrintHours(items: Pick<QuoteItemInput, "printHoursPerUnit" | "quantity">[]): number {
+  return items.reduce((s, it) => s + itemPrintHours(it), 0);
+}
 
 export const MATERIALS = [
   { id: "PLA", label: "PLA", density: 1.24 },

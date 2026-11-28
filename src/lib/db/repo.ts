@@ -1,5 +1,14 @@
 import type { CostSettings } from "../costing";
-import type { Quote, QuoteInput, Transaction, TransactionInput } from "../types";
+import type {
+  ProductionEvent,
+  ProductionEventInput,
+  ProductionJob,
+  ProductionJobInput,
+  Quote,
+  QuoteInput,
+  Transaction,
+  TransactionInput,
+} from "../types";
 
 /**
  * Contrato común de almacenamiento. Hay dos implementaciones:
@@ -23,6 +32,16 @@ export interface Repo {
   createTransaction(input: TransactionInput): Promise<Transaction>;
   updateTransaction(id: string, input: TransactionInput): Promise<Transaction>;
   deleteTransaction(id: string): Promise<void>;
+
+  listJobs(): Promise<ProductionJob[]>;
+  getJob(id: string): Promise<ProductionJob | null>;
+  createJob(input: ProductionJobInput): Promise<ProductionJob>;
+  updateJob(id: string, input: ProductionJobInput): Promise<ProductionJob>;
+  deleteJob(id: string): Promise<void>;
+
+  listEvents(): Promise<ProductionEvent[]>;
+  createEvent(input: ProductionEventInput): Promise<ProductionEvent>;
+  deleteEvent(id: string): Promise<void>;
 
   /** Guarda un ticket o factura y devuelve su ruta interna. */
   saveReceipt(fileName: string, bytes: Uint8Array, contentType: string): Promise<string>;

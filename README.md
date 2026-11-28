@@ -7,7 +7,10 @@ App web interna de **SNDN Works** para dejar de usar el Excel:
 2. **Gastos e ingresos**: registro rápido de cada movimiento, asignado a Manu o Hugo y a una
    cuenta ("Revolut Hugo", "Imagin Manu"…). Se puede subir la foto del ticket o la factura en PDF
    y la app rellena los campos sola.
-3. **Informes**: pérdidas y ganancias y cash flow mensuales con gráficos, saldo por cuenta,
+3. **Producción**: cola de impresión de la única impresora, calendario con la capacidad libre
+   de cada día, previsión de cuándo termina cada pedido frente a su fecha de entrega, simulador
+   para pedidos nuevos y registro de lo impreso, fallos y paradas.
+4. **Informes**: pérdidas y ganancias y cash flow mensuales con gráficos, saldo por cuenta,
    balance entre socios e IVA por trimestre.
 
 ## Stack
@@ -44,7 +47,7 @@ Sin variables de entorno la app funciona igual, guardando los datos en `.data/db
 Otros comandos:
 
 ```bash
-npm test           # comprueba el motor de costes contra los valores del Excel
+npm test           # motor de costes (contra el Excel) y planificador de producción
 npm run typecheck
 npm run lint
 npm run build
@@ -56,8 +59,9 @@ npm run build
 
 1. Crea un proyecto en [supabase.com](https://supabase.com) en una región europea (el de SNDN está en **eu-west-1, Irlanda**;
    Vercel está configurado en `dub1`, Dublín, para estar al lado).
-2. **SQL Editor → New query**: pega el contenido de `supabase/migrations/0001_init.sql` y pulsa **Run**.
-   Crea las tablas, activa la seguridad (RLS) y el bucket privado `recibos`.
+2. **SQL Editor → New query**: ejecuta en orden los archivos de `supabase/migrations/`
+   (`0001_init.sql`, `0002_production.sql`). Crean las tablas, activan la seguridad (RLS) y el
+   bucket privado `recibos`. *(En el proyecto de SNDN ya están aplicadas.)*
 3. **Project Settings → API**: copia la *Project URL* y la clave **secret** (`sb_secret_…`, o la
    antigua `service_role`).
 
@@ -117,6 +121,27 @@ ajustes con los que se creó, así que cambiar el precio del filamento no altera
 
 `npm test` comprueba que el resultado coincide al céntimo con el Excel.
 
+## Cómo funciona la producción
+
+Flujo de un pedido: **presupuesto → aceptado → producción (con fecha de entrega comprometida)
+→ imprimiendo → impreso → entregado (fecha real)**.
+
+- **Capacidad**: la franja de impresión (8:00–23:00 por defecto) y los días de la semana se
+  cambian en **Ajustes → Producción**. Con una sola impresora son 15 h al día.
+- **Plan** (`src/lib/planner.ts`): reparte las horas pendientes de cada trabajo, en el orden de
+  la cola, sobre las horas libres de cada día. Un pedido grande se reparte en varios días (son
+  varias placas). Los trabajos nuevos se colocan según su fecha de entrega; con las flechas se
+  cambia la prioridad.
+- **Se recalcula solo desde "ahora"**: si un día no se imprimió lo previsto, lo pendiente pasa a
+  los días siguientes. Por eso conviene registrar lo impreso (botón **Hecho** en el plan del día).
+- **Incidencias**: *Impresora no disponible* quita horas de capacidad de un día (también en el
+  futuro: vacaciones, mantenimiento); *Fallo de impresión* queda anotado y no descuenta horas,
+  porque hay que reimprimir; *Nota* para el historial.
+- **Simulador**: dadas unas horas y una fecha, dice cuándo estaría el pedido al final de la cola
+  y colándolo por fecha, y qué otros pedidos se retrasarían.
+- Al pasar un presupuesto a producción se proponen sus horas de impresión con el margen de
+  fallos de sus ajustes (10 % por defecto).
+
 ## Estructura
 
 ```
@@ -126,9 +151,10 @@ src/
   app/api/              recibos (descarga protegida) y cron keepalive
   lib/costing.ts        motor de costes
   lib/reports.ts        PyG, cash flow, socios, IVA
+  lib/planner.ts        planificador de la cola de impresión
   lib/receipt.ts        lectura de tickets con Claude
   lib/db/               almacenamiento: Supabase o JSON local
   proxy.ts              control de acceso
 supabase/migrations/    esquema SQL
-tests/                  pruebas del motor de costes
+tests/                  pruebas del motor de costes y del planificador
 ```

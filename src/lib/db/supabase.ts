@@ -1,6 +1,20 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_SETTINGS, type CostSettings, type QuoteItemInput } from "../costing";
-import type { Person, Quote, QuoteInput, QuoteStatus, Transaction, TransactionInput, TransactionKind } from "../types";
+import type {
+  EventKind,
+  JobStatus,
+  Person,
+  ProductionEvent,
+  ProductionEventInput,
+  ProductionJob,
+  ProductionJobInput,
+  Quote,
+  QuoteInput,
+  QuoteStatus,
+  Transaction,
+  TransactionInput,
+  TransactionKind,
+} from "../types";
 import { nextQuoteNumber, receiptFileName, type Repo } from "./repo";
 
 const BUCKET = "recibos";
@@ -98,6 +112,68 @@ const txToRow = (t: TransactionInput) => ({
   notes: t.notes,
   receipt_path: t.receiptPath,
   quote_id: t.quoteId,
+});
+
+type JobRow = {
+  id: string;
+  quote_id: string | null;
+  title: string;
+  client_name: string;
+  total_hours: number | string;
+  due_date: string | null;
+  status: string;
+  position: number | string;
+  delivered_at: string | null;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type EventRow = {
+  id: string;
+  job_id: string | null;
+  date: string;
+  kind: string;
+  hours: number | string;
+  note: string;
+  created_at: string;
+};
+
+const jobFromRow = (r: JobRow): ProductionJob => ({
+  id: r.id,
+  quoteId: r.quote_id,
+  title: r.title,
+  clientName: r.client_name,
+  totalHours: Number(r.total_hours),
+  dueDate: r.due_date,
+  status: r.status as JobStatus,
+  position: Number(r.position),
+  deliveredAt: r.delivered_at,
+  notes: r.notes,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+
+const jobToRow = (j: ProductionJobInput) => ({
+  quote_id: j.quoteId,
+  title: j.title,
+  client_name: j.clientName,
+  total_hours: j.totalHours,
+  due_date: j.dueDate,
+  status: j.status,
+  position: j.position,
+  delivered_at: j.deliveredAt,
+  notes: j.notes,
+});
+
+const eventFromRow = (r: EventRow): ProductionEvent => ({
+  id: r.id,
+  jobId: r.job_id,
+  date: r.date,
+  kind: r.kind as EventKind,
+  hours: Number(r.hours),
+  note: r.note,
+  createdAt: r.created_at,
 });
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
@@ -199,6 +275,59 @@ export function createSupabaseRepo(url: string, secretKey: string): Repo {
     },
     async deleteTransaction(id) {
       check(await sb.from("transactions").delete().eq("id", id));
+    },
+
+    async listJobs() {
+      const rows = check(
+        await sb.from("production_jobs").select("*").order("position").order("created_at"),
+      );
+      return (rows as JobRow[]).map(jobFromRow);
+    },
+    async getJob(id) {
+      const row = check(await sb.from("production_jobs").select("*").eq("id", id).maybeSingle());
+      return row ? jobFromRow(row as JobRow) : null;
+    },
+    async createJob(input) {
+      const row = check(await sb.from("production_jobs").insert(jobToRow(input)).select("*").single());
+      return jobFromRow(row as JobRow);
+    },
+    async updateJob(id, input) {
+      const row = check(
+        await sb
+          .from("production_jobs")
+          .update({ ...jobToRow(input), updated_at: nowIso() })
+          .eq("id", id)
+          .select("*")
+          .single(),
+      );
+      return jobFromRow(row as JobRow);
+    },
+    async deleteJob(id) {
+      check(await sb.from("production_jobs").delete().eq("id", id));
+    },
+
+    async listEvents() {
+      const rows = check(
+        await sb
+          .from("production_events")
+          .select("*")
+          .order("date", { ascending: false })
+          .order("created_at", { ascending: false }),
+      );
+      return (rows as EventRow[]).map(eventFromRow);
+    },
+    async createEvent(input: ProductionEventInput) {
+      const row = check(
+        await sb
+          .from("production_events")
+          .insert({ job_id: input.jobId, date: input.date, kind: input.kind, hours: input.hours, note: input.note })
+          .select("*")
+          .single(),
+      );
+      return eventFromRow(row as EventRow);
+    },
+    async deleteEvent(id) {
+      check(await sb.from("production_events").delete().eq("id", id));
     },
 
     async saveReceipt(fileName, bytes, contentType) {

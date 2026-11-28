@@ -29,6 +29,25 @@ export function todayIso(): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(new Date());
 }
 
+/** Hora actual en Madrid en decimal (14:30 → 14.5). */
+export function nowHourMadrid(): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Madrid",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
+  const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  return h + m / 60;
+}
+
+/** Horas decimales con una cifra: 4,5 h. */
+export function hoursShort(h: number): string {
+  const r = Math.round(h * 10) / 10;
+  return `${r.toLocaleString("es-ES")} h`;
+}
+
 export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);

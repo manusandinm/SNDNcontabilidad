@@ -1,13 +1,15 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Factory, Layers, Package, PaintBucket, PencilRuler, Truck } from "lucide-react";
+import { ArrowLeft, Factory, Layers, Package, PaintBucket, PencilRuler, Printer, Truck } from "lucide-react";
 import { StatusPill } from "@/components/StatusPill";
-import { Card, LoadingBlock, SectionLabel } from "@/components/ui";
-import { computeItem, computeTotals, MATERIALS, PRINT_TYPES } from "@/lib/costing";
-import { getQuote } from "@/lib/data";
-import { dateLong, eur, hoursLabel, num, pct } from "@/lib/format";
-import type { Quote } from "@/lib/types";
+import { Card, LoadingBlock, Pill, SectionLabel } from "@/components/ui";
+import { computeItem, computeTotals, MATERIALS, PRINT_TYPES, quotePrintHours } from "@/lib/costing";
+import { getQuote, getSettings, listEvents, listJobs } from "@/lib/data";
+import { dateLong, eur, hoursLabel, hoursShort, nowHourMadrid, num, pct, todayIso } from "@/lib/format";
+import { buildPlan, daysBetween } from "@/lib/planner";
+import { doneHoursByJob, plannerInput } from "@/lib/production";
+import { JOB_STATUSES, type ProductionJob, type Quote } from "@/lib/types";
 import { QuoteActions } from "./QuoteActions";
 
 export const metadata = { title: "Presupuesto" };
@@ -217,10 +219,93 @@ function InternalBreakdown({ quote }: { quote: Quote }) {
   );
 }
 
+/** Estado de producción del pedido: pasar a la cola o ver en qué punto está. */
+function ProductionStatus({
+  quote,
+  job,
+  plan,
+  done,
+}: {
+  quote: Quote;
+  job: ProductionJob | null;
+  plan: { finish: string | null; lateDays: number } | null;
+  done: number;
+}) {
+  const hours = quotePrintHours(quote.items);
+  if (!job) {
+    if (quote.status === "rechazado") return null;
+    return (
+      <Card tone={quote.status === "aceptado" ? "band" : "cream"} className="no-print mx-auto mb-6 max-w-4xl">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Printer className="shrink-0" />
+            <div>
+              <p className="font-bold">
+                {quote.status === "aceptado" ? "Aceptado: falta pasarlo a producción" : "Producción"}
+              </p>
+              <p className="text-sm">
+                {hoursShort(hours)} de impresión ({hoursShort(hours * (1 + quote.settings.failureRate))} con margen de fallos)
+              </p>
+            </div>
+          </div>
+          <Link
+            href={`/produccion/nuevo?presupuesto=${quote.id}`}
+            className="rounded-full bg-ink px-4 py-2 text-sm font-bold text-white hover:bg-ink-soft"
+          >
+            Pasar a producción
+          </Link>
+        </div>
+      </Card>
+    );
+  }
+  const status = JOB_STATUSES.find((s) => s.id === job.status)?.label ?? job.status;
+  const deliveredLate = job.deliveredAt && job.dueDate ? daysBetween(job.dueDate, job.deliveredAt) : null;
+  return (
+    <Card className="no-print mx-auto mb-6 max-w-4xl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Printer className="shrink-0 text-brand-strong" />
+          <div>
+            <p className="font-bold">
+              Producción: {status}
+              {job.dueDate && <span className="font-normal text-muted"> · entrega comprometida {dateLong(job.dueDate)}</span>}
+            </p>
+            <p className="text-sm text-muted">
+              {job.status === "entregado"
+                ? `Entregado el ${job.deliveredAt ? dateLong(job.deliveredAt) : "—"}`
+                : job.status === "impreso"
+                  ? "Impreso, pendiente de entregar"
+                  : job.status === "cancelado"
+                    ? "Cancelado"
+                    : `${hoursShort(done)} de ${hoursShort(job.totalHours)} impresas · termina el ${plan?.finish ? dateLong(plan.finish) : "—"}`}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {plan && job.dueDate && (plan.lateDays > 0 ? <Pill tone="neg">{plan.lateDays} d tarde</Pill> : <Pill tone="pos">A tiempo</Pill>)}
+          {deliveredLate !== null && (deliveredLate > 0 ? <Pill tone="neg">{deliveredLate} d tarde</Pill> : <Pill tone="pos">A tiempo</Pill>)}
+          <Link
+            href={`/produccion/${job.id}`}
+            className="rounded-full border border-line px-4 py-2 text-sm font-bold hover:border-ink/30"
+          >
+            Ver trabajo
+          </Link>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 async function QuoteView({ params }: { params: PageProps<"/presupuestos/[id]">["params"] }) {
   const { id } = await params;
-  const quote = await getQuote(id);
+  const [quote, jobs, events, settings] = await Promise.all([getQuote(id), listJobs(), listEvents(), getSettings()]);
   if (!quote) notFound();
+  const job = jobs.find((j) => j.quoteId === quote.id) ?? null;
+  let plan: { finish: string | null; lateDays: number } | null = null;
+  if (job && (job.status === "pendiente" || job.status === "imprimiendo")) {
+    plan = buildPlan(plannerInput(jobs, events, settings, todayIso(), nowHourMadrid())).jobs[job.id] ?? null;
+  }
+  const done = job ? (doneHoursByJob(events)[job.id] ?? 0) : 0;
   return (
     <>
       <div className="no-print mx-auto mb-6 flex max-w-4xl flex-col gap-4">
@@ -235,6 +320,7 @@ async function QuoteView({ params }: { params: PageProps<"/presupuestos/[id]">["
           <QuoteActions id={quote.id} status={quote.status} />
         </div>
       </div>
+      <ProductionStatus quote={quote} job={job} plan={plan} done={done} />
       <Proposal quote={quote} />
       <InternalBreakdown quote={quote} />
     </>

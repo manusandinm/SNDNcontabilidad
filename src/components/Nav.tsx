@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftRight, ChartColumnBig, FileText, LayoutDashboard, Settings } from "lucide-react";
+import { ArrowLeftRight, ChartColumnBig, FileText, LayoutDashboard, Printer, Settings } from "lucide-react";
 import { cx } from "./ui";
 
 const ITEMS = [
   { href: "/", label: "Resumen", icon: LayoutDashboard },
   { href: "/presupuestos", label: "Presupuestos", icon: FileText },
+  { href: "/produccion", label: "Producción", icon: Printer },
   { href: "/movimientos", label: "Movimientos", icon: ArrowLeftRight },
   { href: "/informes", label: "Informes", icon: ChartColumnBig },
   { href: "/ajustes", label: "Ajustes", icon: Settings },
@@ -48,7 +49,7 @@ export function SideNav() {
 
 export function BottomNavLinks({ pathname = "" }: { pathname?: string }) {
   return (
-    <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 backdrop-blur lg:hidden">
+    <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-surface/95 backdrop-blur lg:hidden">
       {ITEMS.map(({ href, label, icon: Icon }) => {
         const active = isActive(pathname, href);
         return (
@@ -56,11 +57,11 @@ export function BottomNavLinks({ pathname = "" }: { pathname?: string }) {
             key={href}
             href={href}
             className={cx(
-              "flex flex-col items-center gap-0.5 py-2 text-[0.7rem] font-semibold",
+              "flex min-w-0 flex-col items-center gap-0.5 py-2 text-[0.62rem] font-semibold",
               active ? "text-ink" : "text-muted",
             )}
           >
-            <span className={cx("rounded-full px-3 py-1", active && "bg-brand")}>
+            <span className={cx("rounded-full px-2.5 py-1", active && "bg-brand")}>
               <Icon size={19} />
             </span>
             {label}
